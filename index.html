@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Telegram Bot Spammer</title>
+
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background:#0f172a;
+    color:white;
+    padding:20px;
+    max-width:900px;
+    margin:auto;
+}
+.card{
+    background:#1e293b;
+    padding:20px;
+    border-radius:12px;
+    margin-bottom:15px;
+}
+input,textarea,select{
+    width:100%;
+    padding:10px;
+    margin-top:5px;
+    margin-bottom:15px;
+    border-radius:8px;
+    border:none;
+}
+button{
+    background:#2563eb;
+    color:white;
+    border:none;
+    padding:12px 20px;
+    border-radius:8px;
+    cursor:pointer;
+}
+button:hover{
+    background:#1d4ed8;
+}
+#log{
+    height:250px;
+    overflow:auto;
+    background:black;
+    color:#00ff00;
+    padding:10px;
+    border-radius:10px;
+    white-space:pre-wrap;
+}
+</style>
+</head>
+<body>
+
+<h1>Telegram Bot Spammer</h1>
+
+<div class="card">
+
+<label>Bot Token</label>
+<input id="token" placeholder="123456789:AAxxxx">
+
+<label>Chat ID</label>
+<input id="chatid" placeholder="123456789">
+
+<label>Mode</label>
+<select id="mode">
+    <option value="text">Text</option>
+    <option value="photo">Photo</option>
+</select>
+
+<div id="textArea">
+    <label>Pesan</label>
+    <textarea id="message" rows="5"></textarea>
+</div>
+
+<div id="photoArea" style="display:none">
+    <label>Pilih Gambar</label>
+    <input type="file" id="photo">
+</div>
+
+<label>Jumlah Pengiriman</label>
+<input id="count" type="number" value="1" min="1">
+
+<label>Delay (ms)</label>
+<input id="delay" type="number" value="1000">
+
+<div style="display:flex;gap:10px">
+    <button onclick="startSend()">Mulai Tes</button>
+    <button onclick="stopSend()" style="background:#dc2626">
+        Stop
+    </button>
+</div>
+
+</div>
+
+<div class="card">
+<h3>Log</h3>
+<div id="log"></div>
+</div>
+
+<script>
+
+let isRunning = false;
+
+const mode = document.getElementById("mode");
+
+mode.addEventListener("change", () => {
+    if(mode.value === "text"){
+        textArea.style.display = "block";
+        photoArea.style.display = "none";
+    }else{
+        textArea.style.display = "none";
+        photoArea.style.display = "block";
+    }
+});
+
+function log(text){
+    const box = document.getElementById("log");
+    box.innerHTML += text + "\n";
+    box.scrollTop = box.scrollHeight;
+}
+
+function sleep(ms){
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function sendText(token, chatId, message){
+
+    const url = `https://api.telegram.org/bot${token}/sendMessage`;
+
+    const response = await fetch(url,{
+        method:"POST",
+        headers:{
+            "Content-Type":"application/json"
+        },
+        body:JSON.stringify({
+            chat_id:chatId,
+            text:message
+        })
+    });
+
+    return await response.json();
+}
+
+async function sendPhoto(token, chatId, file){
+
+    const url = `https://api.telegram.org/bot${token}/sendPhoto`;
+
+    const formData = new FormData();
+    formData.append("chat_id", chatId);
+    formData.append("photo", file);
+
+    const response = await fetch(url,{
+        method:"POST",
+        body:formData
+    });
+
+    return await response.json();
+}
+
+function stopSend(){
+    isRunning = false;
+    log("=== DIHENTIKAN USER ===");
+}
+
+async function startSend(){
+
+    if(isRunning){
+        return;
+    }
+
+    isRunning = true;
+
+    const token = document.getElementById("token").value.trim();
+    const chatId = document.getElementById("chatid").value.trim();
+    const count = parseInt(document.getElementById("count").value);
+    const delay = parseInt(document.getElementById("delay").value);
+
+    if(!token || !chatId){
+        alert("Token dan Chat ID wajib diisi");
+        isRunning = false;
+        return;
+    }
+
+    log("=== MULAI TEST ===");
+
+    for(let i=1;i<=count;i++){
+
+        if(!isRunning){
+            break;
+        }
+
+        try{
+
+            let result;
+
+            if(mode.value === "text"){
+
+                result = await sendText(
+                    token,
+                    chatId,
+                    document.getElementById("message").value
+                );
+
+            }else{
+
+                const file =
+                    document.getElementById("photo").files[0];
+
+                if(!file){
+                    alert("Pilih gambar terlebih dahulu");
+                    isRunning = false;
+                    return;
+                }
+
+                result = await sendPhoto(
+                    token,
+                    chatId,
+                    file
+                );
+            }
+
+            if(result.ok){
+                log(`[${i}/${count}] BERHASIL`);
+            }else{
+                log(`[${i}/${count}] GAGAL : ${result.description}`);
+            }
+
+        }catch(err){
+            log(`[${i}/${count}] ERROR : ${err.message}`);
+        }
+
+        if(i < count && isRunning){
+            await sleep(delay);
+        }
+    }
+
+    isRunning = false;
+    log("=== SELESAI ===");
+}
+</script>
+
+</body>
+</html>
